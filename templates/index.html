@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🛡️ Web Security Scanner</title>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a2332;
+            --bg-card-hover: #1f2b3d;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --critical: #ef4444;
+            --critical-bg: rgba(239, 68, 68, 0.1);
+            --high: #f97316;
+            --high-bg: rgba(249, 115, 22, 0.1);
+            --medium: #eab308;
+            --medium-bg: rgba(234, 179, 8, 0.1);
+            --low: #22d3ee;
+            --low-bg: rgba(34, 211, 238, 0.1);
+            --info: #64748b;
+            --info-bg: rgba(100, 116, 139, 0.1);
+            --success: #22c55e;
+            --success-bg: rgba(34, 197, 94, 0.1);
+            --border: #1e293b;
+            --radius: 12px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 40px 20px 30px;
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        /* Scan Form */
+        .scan-form {
+            display: flex;
+            gap: 12px;
+            max-width: 700px;
+            margin: 30px auto;
+        }
+
+        .scan-form input {
+            flex: 1;
+            padding: 14px 20px;
+            font-size: 1rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .scan-form input:focus {
+            border-color: var(--accent);
+        }
+
+        .scan-form input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .btn-scan {
+            padding: 14px 32px;
+            font-size: 1rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #3b82f6, #6366f1);
+            color: white;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            white-space: nowrap;
+        }
+
+        .btn-scan:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-scan:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Loading */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        .loading-detail {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: 8px;
+        }
+
+        /* Results */
+        #results {
+            display: none;
+        }
+
+        #results.active {
+            display: block;
+        }
+
+        /* Score Card */
+        .score-section {
+            display: flex;
+            gap: 24px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .score-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 30px;
+            text-align: center;
+            min-width: 200px;
+            flex: 1;
+        }
+
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 16px;
+            font-size: 2.5rem;
+            font-weight: 800;
+            position: relative;
+        }
+
+        .score-circle::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            padding: 4px;
+            background: conic-gradient(var(--score-color) calc(var(--score-pct) * 1%), var(--border) 0);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+        }
+
+        .grade-A { --score-color: #22c55e; color: #22c55e; }
+        .grade-B { --score-color: #84cc16; color: #84cc16; }
+        .grade-C { --score-color: #eab308; color: #eab308; }
+        .grade-D { --score-color: #f97316; color: #f97316; }
+        .grade-F { --score-color: #ef4444; color: #ef4444; }
+
+        .score-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .score-grade {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-top: 4px;
+        }
+
+        /* Summary Cards */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+            flex: 2;
+            align-content: center;
+        }
+
+        .summary-item {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px;
+            text-align: center;
+        }
+
+        .summary-count {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .summary-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .sev-critical .summary-count { color: var(--critical); }
+        .sev-high .summary-count { color: var(--high); }
+        .sev-medium .summary-count { color: var(--medium); }
+        .sev-low .summary-count { color: var(--low); }
+        .sev-info .summary-count { color: var(--info); }
+
+        /* Info Bar */
+        .info-bar {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            padding: 16px 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            margin-bottom: 24px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .info-bar span strong {
+            color: var(--text-primary);
+        }
+
+        /* Module Results */
+        .module-section {
+            margin-bottom: 16px;
+        }
+
+        .module-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .module-header:hover {
+            background: var(--bg-card-hover);
+        }
+
+        .module-header.expanded {
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+        }
+
+        .module-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .module-icon {
+            font-size: 1.2rem;
+        }
+
+        .module-badges {
+            display: flex;
+            gap: 6px;
+        }
+
+        .badge {
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-critical { background: var(--critical-bg); color: var(--critical); }
+        .badge-high { background: var(--high-bg); color: var(--high); }
+        .badge-medium { background: var(--medium-bg); color: var(--medium); }
+        .badge-low { background: var(--low-bg); color: var(--low); }
+        .badge-info { background: var(--info-bg); color: var(--info); }
+        .badge-ok { background: var(--success-bg); color: var(--success); }
+
+        .chevron {
+            transition: transform 0.2s;
+            color: var(--text-muted);
+        }
+
+        .module-header.expanded .chevron {
+            transform: rotate(180deg);
+        }
+
+        .module-body {
+            display: none;
+            border: 1px solid var(--border);
+            border-top: none;
+            border-bottom-left-radius: var(--radius);
+            border-bottom-right-radius: var(--radius);
+            background: var(--bg-secondary);
+        }
+
+        .module-body.expanded {
+            display: block;
+        }
+
+        /* Findings */
+        .finding {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .finding:last-child {
+            border-bottom: none;
+        }
+
+        .finding-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .finding-severity {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            flex-shrink: 0;
+        }
+
+        .sev-tag-critical { background: var(--critical-bg); color: var(--critical); }
+        .sev-tag-high { background: var(--high-bg); color: var(--high); }
+        .sev-tag-medium { background: var(--medium-bg); color: var(--medium); }
+        .sev-tag-low { background: var(--low-bg); color: var(--low); }
+        .sev-tag-info { background: var(--info-bg); color: var(--info); }
+
+        .finding-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .finding-desc {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+
+        .finding-rec {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            font-size: 0.83rem;
+            color: var(--accent);
+            background: rgba(59, 130, 246, 0.05);
+            padding: 8px 12px;
+            border-radius: 6px;
+            border-left: 3px solid var(--accent);
+        }
+
+        .finding-rec-icon {
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        /* Extra details (certificates, ports, etc.) */
+        .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 10px;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .detail-item {
+            font-size: 0.83rem;
+        }
+
+        .detail-item .label {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .detail-item .value {
+            color: var(--text-primary);
+            font-weight: 500;
+            margin-top: 2px;
+            word-break: break-all;
+        }
+
+        /* Error */
+        .error-msg {
+            text-align: center;
+            padding: 40px;
+            color: var(--critical);
+            background: var(--critical-bg);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            border-radius: var(--radius);
+        }
+
+        /* History */
+        .history-section {
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 1px solid var(--border);
+        }
+
+        .history-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text-secondary);
+        }
+
+        .history-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .history-item:hover {
+            background: var(--bg-card-hover);
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 30px;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .scan-form {
+                flex-direction: column;
+            }
+            .score-section {
+                flex-direction: column;
+            }
+            .summary-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🛡️ Web Security Scanner</h1>
+            <p>Análise completa de segurança do seu site em segundos</p>
+        </div>
+
+        <!-- Scan Form -->
+        <form class="scan-form" id="scanForm" onsubmit="return startScan(event)">
+            <input type="text" id="urlInput" placeholder="Digite a URL do seu site (ex: meusite.com.br)"
+                   autocomplete="off" required>
+            <button type="submit" class="btn-scan" id="btnScan">Analisar</button>
+        </form>
+
+        <!-- Loading -->
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div class="loading-text">Analisando segurança...</div>
+            <div class="loading-detail" id="loadingDetail">Verificando SSL/TLS, headers, portas, vulnerabilidades...</div>
+        </div>
+
+        <!-- Error -->
+        <div id="errorContainer" style="display:none;"></div>
+
+        <!-- Results -->
+        <div id="results">
+            <!-- Score + Summary -->
+            <div class="score-section">
+                <div class="score-card">
+                    <div class="score-circle" id="scoreCircle">
+                        <span id="scoreValue">--</span>
+                    </div>
+                    <div class="score-label">Pontuação de Segurança</div>
+                    <div class="score-grade" id="scoreGrade"></div>
+                </div>
+                <div class="summary-grid" id="summaryGrid"></div>
+            </div>
+
+            <!-- Info Bar -->
+            <div class="info-bar" id="infoBar"></div>
+
+            <!-- Module Results -->
+            <div id="moduleResults"></div>
+        </div>
+
+        <!-- History -->
+        <div class="history-section" id="historySection" style="display:none;">
+            <div class="history-title">📋 Relatórios Anteriores</div>
+            <div class="history-list" id="historyList"></div>
+        </div>
+
+        <div class="footer">
+            Web Security Scanner &mdash; Ferramenta de análise para seus próprios sites
+        </div>
+    </div>
+
+    <script>
+        const MODULE_META = {
+            ssl_tls: { icon: '🔒', label: 'SSL / TLS' },
+            headers: { icon: '📋', label: 'Headers de Segurança' },
+            cookies: { icon: '🍪', label: 'Cookies' },
+            cors: { icon: '🌐', label: 'CORS' },
+            directories: { icon: '📂', label: 'Diretórios e Arquivos Sensíveis' },
+            ports: { icon: '🔌', label: 'Portas Abertas' },
+            technology: { icon: '⚙️', label: 'Tecnologias Detectadas' },
+            dns: { icon: '🌍', label: 'DNS e Email' },
+            injection: { icon: '💉', label: 'Injeção (XSS / SQLi)' },
+            info_leakage: { icon: '🔍', label: 'Vazamento de Informação' },
+        };
+
+        const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low', 'info'];
+
+        async function startScan(e) {
+            e.preventDefault();
+            const url = document.getElementById('urlInput').value.trim();
+            if (!url) return false;
+
+            // UI states
+            document.getElementById('results').classList.remove('active');
+            document.getElementById('errorContainer').style.display = 'none';
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('btnScan').disabled = true;
+
+            try {
+                const resp = await fetch('/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url }),
+                });
+
+                const data = await resp.json();
+
+                if (!resp.ok) {
+                    showError(data.error || 'Erro desconhecido');
+                    return false;
+                }
+
+                renderResults(data);
+            } catch (err) {
+                showError('Erro de conexão: ' + err.message);
+            } finally {
+                document.getElementById('loading').classList.remove('active');
+                document.getElementById('btnScan').disabled = false;
+            }
+
+            loadHistory();
+            return false;
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('errorContainer');
+            el.innerHTML = `<div class="error-msg">❌ ${escapeHtml(msg)}</div>`;
+            el.style.display = 'block';
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function renderResults(data) {
+            // Score
+            const scoreEl = document.getElementById('scoreValue');
+            const circleEl = document.getElementById('scoreCircle');
+            const gradeEl = document.getElementById('scoreGrade');
+
+            scoreEl.textContent = data.score;
+            circleEl.className = `score-circle grade-${data.grade}`;
+            circleEl.style.setProperty('--score-pct', data.score);
+            gradeEl.textContent = `Nota ${data.grade}`;
+            gradeEl.className = `score-grade grade-${data.grade}`;
+
+            // Summary
+            const summaryGrid = document.getElementById('summaryGrid');
+            summaryGrid.innerHTML = '';
+            const sevLabels = { critical: 'Críticos', high: 'Altos', medium: 'Médios', low: 'Baixos', info: 'Info' };
+            for (const sev of SEVERITY_ORDER) {
+                const count = data.summary[sev] || 0;
+                summaryGrid.innerHTML += `
+                    <div class="summary-item sev-${sev}">
+                        <div class="summary-count">${count}</div>
+                        <div class="summary-label">${sevLabels[sev]}</div>
+                    </div>`;
+            }
+
+            // Info bar
+            const infoBar = document.getElementById('infoBar');
+            const scanDate = new Date(data.scan_date).toLocaleString('pt-BR');
+            infoBar.innerHTML = `
+                <span><strong>URL:</strong> ${escapeHtml(data.url)}</span>
+                <span><strong>Host:</strong> ${escapeHtml(data.hostname)}</span>
+                <span><strong>Data:</strong> ${scanDate}</span>
+                <span><strong>Duração:</strong> ${data.duration_seconds}s</span>
+                <span><strong>Total:</strong> ${data.total_findings} achados</span>`;
+
+            // Modules
+            const modulesContainer = document.getElementById('moduleResults');
+            modulesContainer.innerHTML = '';
+
+            for (const [modKey, modData] of Object.entries(data.modules)) {
+                const meta = MODULE_META[modKey] || { icon: '📦', label: modKey };
+                const findings = modData.findings || [];
+
+                // Count severities for badges
+                const sevCounts = {};
+                for (const f of findings) {
+                    sevCounts[f.severity] = (sevCounts[f.severity] || 0) + 1;
+                }
+
+                let badgesHtml = '';
+                if (Object.keys(sevCounts).length === 0 || (Object.keys(sevCounts).length === 1 && sevCounts['info'])) {
+                    badgesHtml = '<span class="badge badge-ok">OK</span>';
+                } else {
+                    for (const sev of SEVERITY_ORDER) {
+                        if (sevCounts[sev] && sev !== 'info') {
+                            badgesHtml += `<span class="badge badge-${sev}">${sevCounts[sev]} ${sev}</span>`;
+                        }
+                    }
+                }
+
+                // Extra details
+                let detailsHtml = '';
+                if (modKey === 'ssl_tls' && modData.certificate && Object.keys(modData.certificate).length) {
+                    const cert = modData.certificate;
+                    detailsHtml = renderDetailGrid({
+                        'Emissor': cert.issuer || '-',
+                        'CN': cert.common_name || '-',
+                        'Protocolo': cert.protocol || '-',
+                        'Cifra': cert.cipher_suite || '-',
+                        'Bits': cert.cipher_bits || '-',
+                        'Válido até': cert.not_after || '-',
+                        'Dias restantes': cert.days_until_expiry ?? '-',
+                    });
+                }
+                if (modKey === 'ports' && modData.open_ports && modData.open_ports.length) {
+                    const items = {};
+                    for (const p of modData.open_ports) {
+                        items[`Porta ${p.port}`] = p.service;
+                    }
+                    detailsHtml = renderDetailGrid(items);
+                }
+                if (modKey === 'technology' && modData.technologies) {
+                    const tech = modData.technologies;
+                    const detected = (tech.detected_technologies || []).join(', ') || 'Nenhuma detectada';
+                    detailsHtml = renderDetailGrid({
+                        'Servidor': tech.server || '-',
+                        'Powered By': tech.powered_by || '-',
+                        'Tecnologias': detected,
+                    });
+                }
+
+                // Findings HTML
+                let findingsHtml = detailsHtml;
+                const sorted = [...findings].sort((a, b) =>
+                    SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity)
+                );
+                for (const f of sorted) {
+                    findingsHtml += `
+                        <div class="finding">
+                            <div class="finding-header">
+                                <span class="finding-severity sev-tag-${f.severity}">${f.severity.toUpperCase()}</span>
+                                <span class="finding-title">${escapeHtml(f.title)}</span>
+                            </div>
+                            <div class="finding-desc">${escapeHtml(f.description)}</div>
+                            <div class="finding-rec">
+                                <span class="finding-rec-icon">💡</span>
+                                <span>${escapeHtml(f.recommendation)}</span>
+                            </div>
+                        </div>`;
+                }
+
+                const autoExpand = sevCounts['critical'] || sevCounts['high'] ? 'expanded' : '';
+
+                modulesContainer.innerHTML += `
+                    <div class="module-section">
+                        <div class="module-header ${autoExpand}" onclick="toggleModule(this)">
+                            <div class="module-title">
+                                <span class="module-icon">${meta.icon}</span>
+                                <span>${meta.label}</span>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <div class="module-badges">${badgesHtml}</div>
+                                <span class="chevron">▼</span>
+                            </div>
+                        </div>
+                        <div class="module-body ${autoExpand}">
+                            ${findingsHtml || '<div style="padding:20px;color:var(--text-muted);">Nenhum achado.</div>'}
+                        </div>
+                    </div>`;
+            }
+
+            document.getElementById('results').classList.add('active');
+        }
+
+        function renderDetailGrid(items) {
+            let html = '<div class="detail-grid">';
+            for (const [label, value] of Object.entries(items)) {
+                html += `
+                    <div class="detail-item">
+                        <div class="label">${escapeHtml(label)}</div>
+                        <div class="value">${escapeHtml(String(value))}</div>
+                    </div>`;
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function toggleModule(header) {
+            header.classList.toggle('expanded');
+            header.nextElementSibling.classList.toggle('expanded');
+        }
+
+        async function loadHistory() {
+            try {
+                const resp = await fetch('/reports');
+                const files = await resp.json();
+                const section = document.getElementById('historySection');
+                const list = document.getElementById('historyList');
+
+                if (files.length === 0) {
+                    section.style.display = 'none';
+                    return;
+                }
+
+                section.style.display = 'block';
+                list.innerHTML = '';
+                for (const f of files.slice(0, 20)) {
+                    const date = new Date(f.created).toLocaleString('pt-BR');
+                    const name = f.filename.replace('report_', '').replace('.json', '').replace(/_/g, ' ');
+                    list.innerHTML += `
+                        <div class="history-item" onclick="loadReport('${escapeHtml(f.filename)}')">
+                            <span>${escapeHtml(name)}</span>
+                            <span style="color:var(--text-muted)">${date}</span>
+                        </div>`;
+                }
+            } catch (e) {
+                // silently ignore
+            }
+        }
+
+        async function loadReport(filename) {
+            try {
+                const resp = await fetch('/reports/' + encodeURIComponent(filename));
+                const data = await resp.json();
+                renderResults(data);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (e) {
+                showError('Erro ao carregar relatório');
+            }
+        }
+
+        // Load history on page load
+        loadHistory();
+    </script>
+</body>
+</html>
